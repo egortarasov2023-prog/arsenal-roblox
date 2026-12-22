@@ -369,7 +369,7 @@ UserInputService.InputBegan:Connect(function(input, gpe)
         aimbotHeld = true
     elseif input.KeyCode == Config.Trigger_Key then
         triggerHeld = true
-    elseif input.KeyCode == Enum.KeyCode.Insert then
+    elseif input.KeyCode == Enum.KeyCode.RightShift then
         menuOpen = not menuOpen
         if MenuFrame then MenuFrame.Visible = menuOpen end
     end
@@ -591,7 +591,7 @@ addToggle("Антидетект: гуманизация мыши", function() re
 local hint = Instance.new("TextLabel")
 hint.Size = UDim2.new(1, -8, 0, 40)
 hint.BackgroundTransparency = 1
-hint.Text = "Q — удерживать Aimbot | E — удерживать TriggerBot | Insert — скрыть меню"
+hint.Text = "Q — удерживать Aimbot | E — удерживать TriggerBot | RightShift — скрыть меню"
 hint.TextColor3 = Color3.fromRGB(150, 150, 170)
 hint.TextScaled = true
 hint.Font = Enum.Font.Gotham
