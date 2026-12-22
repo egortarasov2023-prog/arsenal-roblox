@@ -14,18 +14,12 @@ local Camera = Workspace.CurrentCamera
 
 local LocalPlayer = Players.LocalPlayer
 
--- ============ НАСТРОЙКИ ПО УМОЛЧАНИЮ ============
+-- ============ НАСТРОЙКИ ============
 local Config = {
-    -- ESP
     ESP_Enabled = false,
     ESP_Color = Color3.fromRGB(255, 60, 60),
-    ESP_Box = true,
-    ESP_Name = true,
-    ESP_Health = true,
-    ESP_Distance = true,
     ESP_MaxDistance = 500,
 
-    -- Aimbot
     Aimbot_Enabled = false,
     Aimbot_Key = Enum.KeyCode.Q,
     Aimbot_Smooth = 0.25,
@@ -35,7 +29,6 @@ local Config = {
     Aimbot_MaxDistance = 500,
     Aimbot_TeamCheck = true,
 
-    -- TriggerBot
     Trigger_Enabled = false,
     Trigger_Key = Enum.KeyCode.E,
     Trigger_Delay = 0.05,
@@ -44,7 +37,6 @@ local Config = {
     Trigger_TeamCheck = true,
     Trigger_MaxDistance = 300,
 
-    -- Anti-detection
     AntiDetect_Randomize = true,
     AntiDetect_Jitter = 0.02,
     AntiDetect_Humanize = true,
@@ -52,24 +44,30 @@ local Config = {
 
 -- ============ СОСТОЯНИЕ ============
 local espObjects = {}
-local aimbotTarget = nil
-local triggerTarget = nil
+local aimbotHeld = false
+local triggerHeld = false
 local triggerLastShot = 0
 local menuOpen = true
 
--- ============ СОЗДАНИЕ ScreenGui (ДО ESP!) ============
+-- ============ ScreenGui (СОЗДАЁТСЯ ПЕРВЫМ) ============
+local parentGui = LocalPlayer:WaitForChild("PlayerGui")
+if gethui then
+    local ok, res = pcall(gethui)
+    if ok and res then parentGui = res end
+end
+
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "SWILL_ARSENAL_MENU"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = (gethui and gethui()) or CoreGui or LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.Parent = parentGui
 
 -- ============ ВСПОМОГАТЕЛЬНОЕ ============
 local function isAlive(plr)
     local char = plr.Character
     if not char then return false end
     local hum = char:FindFirstChildOfClass("Humanoid")
-    return hum and hum.Health > 0
+    return hum ~= nil and hum.Health > 0
 end
 
 local function isSameTeam(plr)
@@ -93,20 +91,12 @@ end
 local function isVisible(plr, part)
     if not part then return false end
     local origin = Camera.CFrame.Position
-    local direction = (part.Position - origin)
+    local direction = part.Position - origin
     local rayParams = RaycastParams.new()
     rayParams.FilterType = Enum.RaycastFilterType.Exclude
     rayParams.FilterDescendantsInstances = {LocalPlayer.Character, part.Parent}
     local result = Workspace:Raycast(origin, direction, rayParams)
     return result == nil
-end
-
-local function getScreenDistance(plr, part)
-    if not part then return math.huge end
-    local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
-    if not onScreen then return math.huge end
-    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-    return (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
 end
 
 -- ============ ESP ============
@@ -175,7 +165,6 @@ local function createESP(plr)
         nameLabel = nameLabel,
         distLabel = distLabel,
         healthBar = healthBar,
-        healthBarBg = healthBarBg,
     }
 end
 
@@ -235,8 +224,6 @@ local function updateESP()
 end
 
 -- ============ AIMBOT ============
-local aimbotHeld = false
-
 local function findBestTarget(partName, maxDist, fovPixels, visibleOnly, teamCheck)
     local best, bestScore = nil, math.huge
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
@@ -254,7 +241,7 @@ local function findBestTarget(partName, maxDist, fovPixels, visibleOnly, teamChe
                                 if not visibleOnly or isVisible(plr, part) then
                                     local score = screenDist + dist * 0.02
                                     if score < bestScore then
-                                        best = {player = plr, part = part, screenPos = Vector2.new(screenPos.X, screenPos.Y)}
+                                        best = {player = plr, part = part}
                                         bestScore = score
                                     end
                                 end
@@ -327,62 +314,8 @@ local function triggerShouldFire()
     if (now - triggerLastShot) < delay then return false end
 
     triggerLastShot = now
-    triggerTarget = target
     return true
 end
-
--- ============ ОСНОВНОЙ ЦИКЛ ============
-RunService.Heartbeat:Connect(function()
-    if Config.ESP_Enabled then
-        refreshESP()
-        updateESP()
-    end
-
-    if Config.Aimbot_Enabled and aimbotHeld then
-        local target = findBestTarget(
-            Config.Aimbot_Part,
-            Config.Aimbot_MaxDistance,
-            Config.Aimbot_FOV,
-            Config.Aimbot_VisibleOnly,
-            Config.Aimbot_TeamCheck
-        )
-        aimbotTarget = target
-        if target then
-            aimAt(target)
-        end
-    else
-        aimbotTarget = nil
-    end
-
-    if Config.Trigger_Enabled and triggerHeld then
-        if triggerShouldFire() then
-            fireWeapon()
-        end
-    end
-end)
-
--- ============ ВВОД ============
-local triggerHeld = false
-
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if input.KeyCode == Config.Aimbot_Key then
-        aimbotHeld = true
-    elseif input.KeyCode == Config.Trigger_Key then
-        triggerHeld = true
-    elseif input.KeyCode == Enum.KeyCode.RightShift then
-        menuOpen = not menuOpen
-        if MenuFrame then MenuFrame.Visible = menuOpen end
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input, gpe)
-    if input.KeyCode == Config.Aimbot_Key then
-        aimbotHeld = false
-    elseif input.KeyCode == Config.Trigger_Key then
-        triggerHeld = false
-    end
-end)
 
 -- ============ МЕНЮ ============
 local MenuFrame = Instance.new("Frame")
@@ -538,7 +471,12 @@ local function addDropdown(text, options, getValue, setValue)
     btn.Parent = container
 
     local idx = 1
-    for i, v in ipairs(options) do if v == getValue() then idx = i break end end
+    for i, v in ipairs(options) do
+        if v == getValue() then
+            idx = i
+            break
+        end
+    end
 
     btn.MouseButton1Click:Connect(function()
         idx = idx % #options + 1
@@ -583,8 +521,58 @@ hint.Font = Enum.Font.Gotham
 hint.TextWrapped = true
 hint.Parent = ScrollFrame
 
+-- ============ ВВОД ============
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Config.Aimbot_Key then
+        aimbotHeld = true
+    elseif input.KeyCode == Config.Trigger_Key then
+        triggerHeld = true
+    elseif input.KeyCode == Enum.KeyCode.RightShift then
+        menuOpen = not menuOpen
+        MenuFrame.Visible = menuOpen
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input, gpe)
+    if input.KeyCode == Config.Aimbot_Key then
+        aimbotHeld = false
+    elseif input.KeyCode == Config.Trigger_Key then
+        triggerHeld = false
+    end
+end)
+
+-- ============ ОСНОВНОЙ ЦИКЛ ============
+RunService.Heartbeat:Connect(function()
+    if Config.ESP_Enabled then
+        refreshESP()
+        updateESP()
+    end
+
+    if Config.Aimbot_Enabled and aimbotHeld then
+        local target = findBestTarget(
+            Config.Aimbot_Part,
+            Config.Aimbot_MaxDistance,
+            Config.Aimbot_FOV,
+            Config.Aimbot_VisibleOnly,
+            Config.Aimbot_TeamCheck
+        )
+        if target then
+            aimAt(target)
+        end
+    end
+
+    if Config.Trigger_Enabled and triggerHeld then
+        if triggerShouldFire() then
+            fireWeapon()
+        end
+    end
+end)
+
 -- ============ СОБЫТИЯ ИГРОКОВ ============
 Players.PlayerAdded:Connect(function(plr)
     if Config.ESP_Enabled then createESP(plr) end
 end)
 Players.PlayerRemoving:Connect(function(plr) removeESP(plr) end)
+
+print("[SWILL] Arsenal tools загружены. RightShift — скрыть/показать меню.")
