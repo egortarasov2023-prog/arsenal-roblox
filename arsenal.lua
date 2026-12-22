@@ -27,35 +27,42 @@ local Config = {
 
     -- Aimbot
     Aimbot_Enabled = false,
-    Aimbot_Key = Enum.KeyCode.Q,          -- кнопка удержания
-    Aimbot_Smooth = 0.25,                 -- 0 = мгновенно, 1 = очень плавно
-    Aimbot_FOV = 120,                     -- радиус захвата (пиксели)
-    Aimbot_Part = "Head",                 -- "Head" / "Torso" / "HumanoidRootPart" / "UpperTorso"
-    Aimbot_VisibleOnly = true,            -- только видимые (не через стены)
+    Aimbot_Key = Enum.KeyCode.Q,
+    Aimbot_Smooth = 0.25,
+    Aimbot_FOV = 120,
+    Aimbot_Part = "Head",
+    Aimbot_VisibleOnly = true,
     Aimbot_MaxDistance = 500,
-    Aimbot_TeamCheck = true,              -- не целиться в союзников
+    Aimbot_TeamCheck = true,
 
     -- TriggerBot
     Trigger_Enabled = false,
-    Trigger_Key = Enum.KeyCode.E,         -- кнопка удержания
-    Trigger_Delay = 0.05,                 -- задержка перед выстрелом (сек)
-    Trigger_FOV = 8,                      -- насколько точно должен быть прицел на цели
+    Trigger_Key = Enum.KeyCode.E,
+    Trigger_Delay = 0.05,
+    Trigger_FOV = 8,
     Trigger_VisibleOnly = true,
     Trigger_TeamCheck = true,
     Trigger_MaxDistance = 300,
 
     -- Anti-detection
-    AntiDetect_Randomize = true,          -- рандомизировать задержки/движения
-    AntiDetect_Jitter = 0.02,             -- разброс задержки (сек)
-    AntiDetect_Humanize = true,           -- плавные движения мыши
+    AntiDetect_Randomize = true,
+    AntiDetect_Jitter = 0.02,
+    AntiDetect_Humanize = true,
 }
 
 -- ============ СОСТОЯНИЕ ============
-local espObjects = {}     -- [player] = {highlight, billboard...}
+local espObjects = {}
 local aimbotTarget = nil
 local triggerTarget = nil
 local triggerLastShot = 0
 local menuOpen = true
+
+-- ============ СОЗДАНИЕ ScreenGui (ДО ESP!) ============
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SWILL_ARSENAL_MENU"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = (gethui and gethui()) or CoreGui or LocalPlayer:WaitForChild("PlayerGui")
 
 -- ============ ВСПОМОГАТЕЛЬНОЕ ============
 local function isAlive(plr)
@@ -83,7 +90,6 @@ local function getRoot(plr)
     return char:FindFirstChild("HumanoidRootPart")
 end
 
--- Проверка видимости через Raycast (не через стены)
 local function isVisible(plr, part)
     if not part then return false end
     local origin = Camera.CFrame.Position
@@ -95,7 +101,6 @@ local function isVisible(plr, part)
     return result == nil
 end
 
--- Расстояние от центра экрана до игрока (в пикселях)
 local function getScreenDistance(plr, part)
     if not part then return math.huge end
     local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
@@ -247,7 +252,6 @@ local function findBestTarget(partName, maxDist, fovPixels, visibleOnly, teamChe
                             local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
                             if screenDist <= fovPixels then
                                 if not visibleOnly or isVisible(plr, part) then
-                                    -- Приоритет: ближе к прицелу + ближе к игроку
                                     local score = screenDist + dist * 0.02
                                     if score < bestScore then
                                         best = {player = plr, part = part, screenPos = Vector2.new(screenPos.X, screenPos.Y)}
@@ -273,30 +277,31 @@ local function aimAt(target)
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local delta = Vector2.new(screenPos.X, screenPos.Y) - center
 
-    -- Плавность: делим на (1 + smooth * k)
     local smooth = Config.Aimbot_Smooth
     local factor = 1
     if smooth > 0 then
         factor = 1 / (1 + smooth * 10)
         if Config.AntiDetect_Humanize then
-            factor = factor * (0.7 + math.random() * 0.6) -- ±30% вариация
+            factor = factor * (0.7 + math.random() * 0.6)
         end
     end
 
     local moveX = delta.X * factor
     local moveY = delta.Y * factor
 
-    -- Движение мыши
-    mousemoverel(moveX, moveY)
+    if mousemoverel then
+        mousemoverel(moveX, moveY)
+    else
+        local VIM = game:GetService("VirtualInputManager")
+        VIM:SendMouseMovementEvent(moveX, moveY, game)
+    end
 end
 
 -- ============ TRIGGERBOT ============
 local function fireWeapon()
-    -- Имитация нажатия ЛКМ через виртуальный ввод
     if mouse1click then
         mouse1click()
     else
-        -- Fallback: через VirtualInputManager
         local VIM = game:GetService("VirtualInputManager")
         VIM:SendMouseButtonEvent(0, 0, 0, true, game, 0)
         VIM:SendMouseButtonEvent(0, 0, 0, false, game, 0)
@@ -313,7 +318,6 @@ local function triggerShouldFire()
     )
     if not target then return false end
 
-    -- Проверка задержки с рандомизацией
     local now = tick()
     local delay = Config.Trigger_Delay
     if Config.AntiDetect_Randomize then
@@ -327,15 +331,13 @@ local function triggerShouldFire()
     return true
 end
 
--- ============ ОСНОВНОЙ ЦИКЛ (Heartbeat) ============
+-- ============ ОСНОВНОЙ ЦИКЛ ============
 RunService.Heartbeat:Connect(function()
-    -- ESP
     if Config.ESP_Enabled then
         refreshESP()
         updateESP()
     end
 
-    -- Aimbot
     if Config.Aimbot_Enabled and aimbotHeld then
         local target = findBestTarget(
             Config.Aimbot_Part,
@@ -352,7 +354,6 @@ RunService.Heartbeat:Connect(function()
         aimbotTarget = nil
     end
 
-    -- TriggerBot
     if Config.Trigger_Enabled and triggerHeld then
         if triggerShouldFire() then
             fireWeapon()
@@ -384,12 +385,6 @@ UserInputService.InputEnded:Connect(function(input, gpe)
 end)
 
 -- ============ МЕНЮ ============
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "SWILL_ARSENAL_MENU"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = (gethui and gethui()) or CoreGui or LocalPlayer:WaitForChild("PlayerGui")
-
 local MenuFrame = Instance.new("Frame")
 MenuFrame.Name = "Menu"
 MenuFrame.Size = UDim2.new(0, 320, 0, 460)
@@ -411,7 +406,6 @@ UIStroke.Thickness = 1
 UIStroke.Transparency = 0.3
 UIStroke.Parent = MenuFrame
 
--- Заголовок
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -20, 0, 30)
 Title.Position = UDim2.new(0, 10, 0, 5)
@@ -423,7 +417,6 @@ Title.Font = Enum.Font.GothamBold
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = MenuFrame
 
--- Контейнер с прокруткой
 local ScrollFrame = Instance.new("ScrollingFrame")
 ScrollFrame.Size = UDim2.new(1, -20, 1, -45)
 ScrollFrame.Position = UDim2.new(0, 10, 0, 40)
@@ -439,7 +432,6 @@ UIListLayout.Padding = UDim.new(0, 6)
 UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
 UIListLayout.Parent = ScrollFrame
 
--- Хелпер: кнопка-переключатель
 local function addToggle(text, getValue, setValue)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, -8, 0, 32)
@@ -461,7 +453,6 @@ local function addToggle(text, getValue, setValue)
     return btn
 end
 
--- Хелпер: слайдер
 local function addSlider(text, min, max, getValue, setValue, step)
     step = step or 1
     local container = Instance.new("Frame")
@@ -528,7 +519,6 @@ local function addSlider(text, min, max, getValue, setValue, step)
     end)
 end
 
--- Хелпер: выбор из списка
 local function addDropdown(text, options, getValue, setValue)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -8, 0, 34)
@@ -558,14 +548,12 @@ local function addDropdown(text, options, getValue, setValue)
 end
 
 -- ============ НАПОЛНЕНИЕ МЕНЮ ============
--- ESP
 addToggle("ESP", function() return Config.ESP_Enabled end, function(v)
     Config.ESP_Enabled = v
     if not v then clearAllESP() end
 end)
 addSlider("ESP дистанция", 50, 1000, function() return Config.ESP_MaxDistance end, function(v) Config.ESP_MaxDistance = v end, 10)
 
--- Aimbot
 addToggle("Aimbot", function() return Config.Aimbot_Enabled end, function(v) Config.Aimbot_Enabled = v end)
 addSlider("Aimbot плавность", 0, 1, function() return Config.Aimbot_Smooth end, function(v) Config.Aimbot_Smooth = v end, 0.05)
 addSlider("Aimbot FOV", 10, 400, function() return Config.Aimbot_FOV end, function(v) Config.Aimbot_FOV = v end, 5)
@@ -574,7 +562,6 @@ addDropdown("Aimbot цель", {"Head", "Torso", "HumanoidRootPart", "UpperTorso
 addToggle("Aimbot только видимые", function() return Config.Aimbot_VisibleOnly end, function(v) Config.Aimbot_VisibleOnly = v end)
 addToggle("Aimbot проверка команды", function() return Config.Aimbot_TeamCheck end, function(v) Config.Aimbot_TeamCheck = v end)
 
--- TriggerBot
 addToggle("TriggerBot", function() return Config.Trigger_Enabled end, function(v) Config.Trigger_Enabled = v end)
 addSlider("Trigger задержка", 0, 0.5, function() return Config.Trigger_Delay end, function(v) Config.Trigger_Delay = v end, 0.01)
 addSlider("Trigger FOV", 1, 50, function() return Config.Trigger_FOV end, function(v) Config.Trigger_FOV = v end, 1)
@@ -582,12 +569,10 @@ addSlider("Trigger дистанция", 50, 500, function() return Config.Trigge
 addToggle("Trigger только видимые", function() return Config.Trigger_VisibleOnly end, function(v) Config.Trigger_VisibleOnly = v end)
 addToggle("Trigger проверка команды", function() return Config.Trigger_TeamCheck end, function(v) Config.Trigger_TeamCheck = v end)
 
--- Anti-detection
 addToggle("Антидетект: рандом задержек", function() return Config.AntiDetect_Randomize end, function(v) Config.AntiDetect_Randomize = v end)
 addSlider("Антидетект: джиттер", 0, 0.2, function() return Config.AntiDetect_Jitter end, function(v) Config.AntiDetect_Jitter = v end, 0.005)
 addToggle("Антидетект: гуманизация мыши", function() return Config.AntiDetect_Humanize end, function(v) Config.AntiDetect_Humanize = v end)
 
--- Подсказка
 local hint = Instance.new("TextLabel")
 hint.Size = UDim2.new(1, -8, 0, 40)
 hint.BackgroundTransparency = 1
@@ -603,5 +588,3 @@ Players.PlayerAdded:Connect(function(plr)
     if Config.ESP_Enabled then createESP(plr) end
 end)
 Players.PlayerRemoving:Connect(function(plr) removeESP(plr) end)
-
-print("[SWILL] Arsenal tools загружены. Insert — скрыть/показать меню.")
