@@ -750,3 +750,130 @@ local function addKeybind(parent, text, getValue, setValue)
     end)
     UserInputService.InputBegan:Connect(function(input, gpe)
         if listening and not gpe then
+            if input.KeyCode ~= Enum.KeyCode.Unknown then
+                setValue(input.KeyCode)
+                keyBtn.Text = input.KeyCode.Name
+                listening = false
+            end
+        end
+    end)
+end
+
+-- ============ PAGES ============
+local CombatPage = makePage("Combat")
+local VisualsPage = makePage("Visuals")
+local MiscPage = makePage("Misc")
+
+sidebarButton("Combat")
+sidebarButton("Visuals")
+sidebarButton("Misc")
+
+addToggle(CombatPage, "Enable Aimbot", function() return Config.Aimbot_Enabled end, function(v) Config.Aimbot_Enabled = v end)
+addSlider(CombatPage, "Smoothness", 0, 1, function() return Config.Aimbot_Smoothness end, function(v) Config.Aimbot_Smoothness = v end, 0.05)
+addSlider(CombatPage, "FOV Radius", 10, 400, function() return Config.Aimbot_FOV end, function(v) Config.Aimbot_FOV = v end, 5)
+addDropdown(CombatPage, "Aim Part", {"Head", "Torso", "HumanoidRootPart"}, function() return Config.Aimbot_Part end, function(v) Config.Aimbot_Part = v end)
+addKeybind(CombatPage, "Aim Key", function() return Config.Aimbot_Key end, function(v) Config.Aimbot_Key = v end)
+addToggle(CombatPage, "Team Check (Aimbot)", function() return Config.Aimbot_TeamCheck end, function(v) Config.Aimbot_TeamCheck = v end)
+addToggle(CombatPage, "Visible Only (Aimbot)", function() return Config.Aimbot_VisibleOnly end, function(v) Config.Aimbot_VisibleOnly = v end)
+addToggle(CombatPage, "Sticky Head", function() return Config.Aimbot_StickyHead end, function(v) Config.Aimbot_StickyHead = v end)
+
+addToggle(CombatPage, "Enable TriggerBot", function() return Config.Trigger_Enabled end, function(v) Config.Trigger_Enabled = v end)
+addSlider(CombatPage, "Trigger Delay", 0, 0.5, function() return Config.Trigger_Delay end, function(v) Config.Trigger_Delay = v end, 0.01)
+addSlider(CombatPage, "Trigger FOV", 1, 50, function() return Config.Trigger_FOV end, function(v) Config.Trigger_FOV = v end, 1)
+addKeybind(CombatPage, "Trigger Key", function() return Config.Trigger_Key end, function(v) Config.Trigger_Key = v end)
+addToggle(CombatPage, "Trigger Team Check", function() return Config.Trigger_TeamCheck end, function(v) Config.Trigger_TeamCheck = v end)
+addToggle(CombatPage, "Trigger Visible Only", function() return Config.Trigger_VisibleOnly end, function(v) Config.Trigger_VisibleOnly = v end)
+
+addToggle(VisualsPage, "Enable ESP", function() return Config.ESP_Enabled end, function(v)
+    Config.ESP_Enabled = v
+    if not v then clearAllESP() end
+end)
+addSlider(VisualsPage, "ESP Distance", 50, 1000, function() return Config.ESP_MaxDistance end, function(v) Config.ESP_MaxDistance = v end, 10)
+
+addToggle(MiscPage, "Infinite Ammo (client)", function() return Config.InfiniteAmmo_Enabled end, function(v) Config.InfiniteAmmo_Enabled = v end)
+addToggle(MiscPage, "HUD Enabled", function() return Config.HUD_Enabled end, function(v)
+    Config.HUD_Enabled = v
+    updateHUD()
+end)
+
+-- ============ MAIN LOOP ============
+RunService.Heartbeat:Connect(function()
+    if Config.ESP_Enabled then
+        refreshESP()
+        updateESP()
+    end
+
+    local aimActive = Config.Aimbot_Enabled and (aimbotHeld or aimbotToggled)
+    local isShooting = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+
+    if Config.Aimbot_StickyHead and isShooting and Config.Aimbot_Enabled then
+        local t = findTarget(
+            "Head",
+            Config.Aimbot_MaxDistance,
+            Config.Aimbot_FOV,
+            Config.Aimbot_VisibleOnly,
+            Config.Aimbot_TeamCheck
+        )
+        if t then
+            aimAt(t, math.min(Config.Aimbot_Smoothness, 0.15), false)
+            aimActive = false
+        end
+    end
+
+    if aimActive then
+        local t = findTarget(
+            Config.Aimbot_Part,
+            Config.Aimbot_MaxDistance,
+            Config.Aimbot_FOV,
+            Config.Aimbot_VisibleOnly,
+            Config.Aimbot_TeamCheck
+        )
+        if t then
+            aimAt(t, Config.Aimbot_Smoothness, Config.Trigger_Randomize)
+        end
+    end
+
+    if Config.Trigger_Enabled and triggerHeld then
+        if triggerShouldFire() then
+            fireWeapon()
+        end
+    end
+
+    if Config.InfiniteAmmo_Enabled then
+        applyInfiniteAmmo()
+    end
+end)
+
+-- ============ INPUT ============
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Config.Aimbot_Key then
+        if Config.Aimbot_ToggleMode then
+            aimbotToggled = not aimbotToggled
+        else
+            aimbotHeld = true
+        end
+    elseif input.KeyCode == Config.Trigger_Key then
+        triggerHeld = true
+    elseif input.KeyCode == Config.MenuKey then
+        menuOpen = not menuOpen
+        MenuFrame.Visible = menuOpen
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Config.Aimbot_Key then
+        aimbotHeld = false
+    elseif input.KeyCode == Config.Trigger_Key then
+        triggerHeld = false
+    end
+end)
+
+-- ============ PLAYER EVENTS ============
+Players.PlayerAdded:Connect(function(plr)
+    if Config.ESP_Enabled then createESP(plr) end
+end)
+Players.PlayerRemoving:Connect(function(plr) removeESP(plr) end)
+
+updateHUD()
+print("[SWILL] Arsenal Suite загружен. RightShift — скрыть/показать меню.")
