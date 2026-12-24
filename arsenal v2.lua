@@ -1,5 +1,5 @@
 --[[
-    SWILL ARSENAL SUITE + CS2-style HUD (educational)
+    SWILL ARSENAL SUITE + CS2 HUD (educational)
     Aimbot + TriggerBot + StickyHead + ESP + InfiniteAmmo + Menu + FOV Circles
     Автор: Swill Way
 --]]
@@ -40,7 +40,6 @@ local Config = {
     InfiniteAmmo_Enabled = false,
     MenuKey = Enum.KeyCode.RightShift,
 
-    -- HUD
     HUD_Enabled = true,
     HUD_AimbotColor = Color3.fromRGB(170, 100, 255),
     HUD_TriggerColor = Color3.fromRGB(80, 230, 120),
@@ -316,7 +315,6 @@ HUD.Active = false
 HUD.ZIndex = 50
 HUD.Parent = ScreenGui
 
--- Aimbot FOV circle
 local AimCircle = Instance.new("Frame")
 AimCircle.Name = "AimFOV"
 AimCircle.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -337,7 +335,6 @@ AimCircleStroke.Thickness = 1.5
 AimCircleStroke.Transparency = 0.2
 AimCircleStroke.Parent = AimCircle
 
--- Trigger FOV circle
 local TriggerCircle = Instance.new("Frame")
 TriggerCircle.Name = "TriggerFOV"
 TriggerCircle.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -358,7 +355,7 @@ TriggerCircleStroke.Thickness = 1.5
 TriggerCircleStroke.Transparency = 0.2
 TriggerCircleStroke.Parent = TriggerCircle
 
--- Crosshair (center dot + 4 lines)
+-- Crosshair
 local Crosshair = Instance.new("Frame")
 Crosshair.Name = "Crosshair"
 Crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -381,12 +378,11 @@ local function makeLine(size, pos)
     f.Parent = Crosshair
     return f
 end
-makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 0, 0))      -- top
-makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 1, -6))     -- bottom
-makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(0, 0, 0.5, -1))      -- left
-makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(1, -6, 0.5, -1))     -- right
+makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 0, 0))
+makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 1, -6))
+makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(0, 0, 0.5, -1))
+makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(1, -6, 0.5, -1))
 
--- Labels
 local AimLabel = Instance.new("TextLabel")
 AimLabel.Name = "AimLabel"
 AimLabel.AnchorPoint = Vector2.new(0.5, 1)
@@ -415,7 +411,6 @@ TriggerLabel.Font = Enum.Font.GothamBold
 TriggerLabel.ZIndex = 55
 TriggerLabel.Parent = HUD
 
--- Update HUD circles sizes & visibility
 local function updateHUD()
     if not Config.HUD_Enabled then
         HUD.Visible = false
@@ -423,7 +418,6 @@ local function updateHUD()
     end
     HUD.Visible = true
 
-    -- Aim FOV (diameter = 2 * radius)
     if Config.Aimbot_Enabled then
         local d = Config.Aimbot_FOV * 2
         AimCircle.Visible = true
@@ -437,7 +431,6 @@ local function updateHUD()
         AimLabel.Visible = false
     end
 
-    -- Trigger FOV
     if Config.Trigger_Enabled then
         local d = Config.Trigger_FOV * 2
         TriggerCircle.Visible = true
@@ -446,7 +439,6 @@ local function updateHUD()
         TriggerLabel.Visible = true
         TriggerLabel.Text = string.format("TRG FOV %d", math.floor(Config.Trigger_FOV))
         TriggerLabel.Position = UDim2.new(0.5, 0, 0.5, -Config.Trigger_FOV - 4)
-        -- Если оба круга видны и Trigger внутри Aim, подпись триггера может перекрыть центральную — оставляем
     else
         TriggerCircle.Visible = false
         TriggerLabel.Visible = false
@@ -735,4 +727,14 @@ local function addKeybind(parent, text, getValue, setValue)
     l.TextXAlignment = Enum.TextXAlignment.Left
     l.Parent = row
 
-    local keyBtn = Instance
+    local keyBtn = Instance.new("TextButton")
+    keyBtn.Size = UDim2.new(0, 90, 0, 20)
+    keyBtn.Position = UDim2.new(1, -95, 0.5, -10)
+    keyBtn.BackgroundColor3 = Color3.fromRGB(70, 45, 140)
+    keyBtn.Text = getValue().Name
+    keyBtn.TextColor3 = Color3.fromRGB(240, 240, 255)
+    keyBtn.TextScaled = true
+    keyBtn.Font = Enum.Font.GothamBold
+    keyBtn.BorderSizePixel = 0
+    keyBtn.Parent = row
+    local kc = Instance.new("
