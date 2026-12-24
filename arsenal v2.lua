@@ -355,7 +355,6 @@ TriggerCircleStroke.Thickness = 1.5
 TriggerCircleStroke.Transparency = 0.2
 TriggerCircleStroke.Parent = TriggerCircle
 
--- Crosshair
 local Crosshair = Instance.new("Frame")
 Crosshair.Name = "Crosshair"
 Crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -698,7 +697,12 @@ local function addDropdown(parent, text, options, getValue, setValue)
     btn.Parent = row
 
     local idx = 1
-    for i, v in ipairs(options) do if v == getValue() then idx = i break end end
+    for i, v in ipairs(options) do
+        if v == getValue() then
+            idx = i
+            break
+        end
+    end
 
     btn.MouseButton1Click:Connect(function()
         idx = idx % #options + 1
@@ -737,4 +741,12 @@ local function addKeybind(parent, text, getValue, setValue)
     keyBtn.Font = Enum.Font.GothamBold
     keyBtn.BorderSizePixel = 0
     keyBtn.Parent = row
-    local kc = Instance.new("
+    local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(0, 4); kc.Parent = keyBtn
+
+    local listening = false
+    keyBtn.MouseButton1Click:Connect(function()
+        listening = true
+        keyBtn.Text = "Press key..."
+    end)
+    UserInputService.InputBegan:Connect(function(input, gpe)
+        if listening and not gpe then
