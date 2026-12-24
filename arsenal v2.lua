@@ -13,7 +13,6 @@ local LocalPlayer = Players.LocalPlayer
 
 -- ============ CONFIG ============
 local Config = {
-    -- Combat / Aimbot
     Aimbot_Enabled = true,
     Aimbot_Key = Enum.KeyCode.Q,
     Aimbot_ToggleMode = false,
@@ -23,9 +22,8 @@ local Config = {
     Aimbot_TeamCheck = true,
     Aimbot_VisibleOnly = true,
     Aimbot_MaxDistance = 600,
-    Aimbot_StickyHead = true,      -- прилипание к голове во время стрельбы
+    Aimbot_StickyHead = true,
 
-    -- TriggerBot
     Trigger_Enabled = true,
     Trigger_Key = Enum.KeyCode.E,
     Trigger_Delay = 0.04,
@@ -35,15 +33,10 @@ local Config = {
     Trigger_MaxDistance = 350,
     Trigger_Randomize = true,
 
-    -- ESP
     ESP_Enabled = true,
     ESP_Color = Color3.fromRGB(255, 60, 60),
-    ESP_Name = true,
-    ESP_Distance = true,
-    ESP_Health = true,
     ESP_MaxDistance = 600,
 
-    -- Misc
     InfiniteAmmo_Enabled = false,
     MenuKey = Enum.KeyCode.RightShift,
 }
@@ -296,14 +289,13 @@ local function triggerShouldFire()
     return true
 end
 
--- ============ INFINITE AMMO (клиентская подмена) ============
+-- ============ INFINITE AMMO ============
 local function applyInfiniteAmmo()
     if not Config.InfiniteAmmo_Enabled then return end
     local char = LocalPlayer.Character
     if not char then return end
     for _, tool in ipairs(char:GetChildren()) do
         if tool:IsA("Tool") then
-            -- Некоторые игры хранят патроны в Value-объектах внутри Tool
             for _, v in ipairs(tool:GetDescendants()) do
                 if v:IsA("IntValue") and (v.Name:lower():find("ammo") or v.Name:lower():find("bullet")) then
                     pcall(function() v.Value = 9999 end)
@@ -323,7 +315,6 @@ RunService.Heartbeat:Connect(function()
     local aimActive = Config.Aimbot_Enabled and (aimbotHeld or aimbotToggled)
     local isShooting = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 
-    -- Sticky head: если стреляем и включено прилипание — целимся в голову даже без Q
     if Config.Aimbot_StickyHead and isShooting and Config.Aimbot_Enabled then
         local t = findTarget(
             "Head",
@@ -333,8 +324,8 @@ RunService.Heartbeat:Connect(function()
             Config.Aimbot_TeamCheck
         )
         if t then
-            aimAt(t, math.min(Config.Aimbot_Smoothness, 0.15), false) -- быстрее при стрельбе
-            aimActive = false -- не дублируем обычный аим
+            aimAt(t, math.min(Config.Aimbot_Smoothness, 0.15), false)
+            aimActive = false
         end
     end
 
@@ -387,7 +378,7 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- ============ MENU (Z3US style) ============
+-- ============ MENU ============
 local MenuFrame = Instance.new("Frame")
 MenuFrame.Name = "Menu"
 MenuFrame.Size = UDim2.new(0, 520, 0, 380)
@@ -402,7 +393,6 @@ MenuFrame.Parent = ScreenGui
 local MC = Instance.new("UICorner"); MC.CornerRadius = UDim.new(0, 10); MC.Parent = MenuFrame
 local MS = Instance.new("UIStroke"); MS.Color = Color3.fromRGB(90, 60, 170); MS.Thickness = 1; MS.Transparency = 0.3; MS.Parent = MenuFrame
 
--- Header bar
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, 0, 0, 32)
 Header.BackgroundTransparency = 1
@@ -430,7 +420,6 @@ Sub.Font = Enum.Font.Gotham
 Sub.TextXAlignment = Enum.TextXAlignment.Left
 Sub.Parent = Header
 
--- Sidebar
 local Sidebar = Instance.new("Frame")
 Sidebar.Size = UDim2.new(0, 130, 1, -40)
 Sidebar.Position = UDim2.new(0, 8, 0, 36)
@@ -445,7 +434,6 @@ SideLayout.Padding = UDim.new(0, 4)
 SideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 SideLayout.Parent = Sidebar
 
--- Content area
 local Content = Instance.new("Frame")
 Content.Size = UDim2.new(1, -150, 1, -40)
 Content.Position = UDim2.new(0, 142, 0, 36)
@@ -470,7 +458,6 @@ CLL.Padding = UDim.new(0, 6)
 CLL.SortOrder = Enum.SortOrder.LayoutOrder
 CLL.Parent = ContentScroll
 
--- Tabs pages
 local Pages = {}
 local function makePage(name)
     local page = Instance.new("Frame")
@@ -512,7 +499,6 @@ local function sidebarButton(name)
     return b
 end
 
--- Controls builders
 local function addToggle(parent, text, getValue, setValue)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -8, 0, 26)
@@ -700,7 +686,7 @@ local function addKeybind(parent, text, getValue, setValue)
     end)
 end
 
--- Pages
+-- ============ PAGES ============
 local CombatPage = makePage("Combat")
 local VisualsPage = makePage("Visuals")
 local MiscPage = makePage("Misc")
@@ -709,7 +695,7 @@ sidebarButton("Combat")
 sidebarButton("Visuals")
 sidebarButton("Misc")
 
--- Combat controls
+-- Combat
 addToggle(CombatPage, "Enable Aimbot", function() return Config.Aimbot_Enabled end, function(v) Config.Aimbot_Enabled = v end)
 addSlider(CombatPage, "Smoothness", 0, 1, function() return Config.Aimbot_Smoothness end, function(v) Config.Aimbot_Smoothness = v end, 0.05)
 addSlider(CombatPage, "FOV Radius", 10, 400, function() return Config.Aimbot_FOV end, function(v) Config.Aimbot_FOV = v end, 5)
@@ -717,11 +703,23 @@ addDropdown(CombatPage, "Aim Part", {"Head", "Torso", "HumanoidRootPart"}, funct
 addKeybind(CombatPage, "Aim Key", function() return Config.Aimbot_Key end, function(v) Config.Aimbot_Key = v end)
 addToggle(CombatPage, "Team Check (Aimbot)", function() return Config.Aimbot_TeamCheck end, function(v) Config.Aimbot_TeamCheck = v end)
 addToggle(CombatPage, "Visible Only (Aimbot)", function() return Config.Aimbot_VisibleOnly end, function(v) Config.Aimbot_VisibleOnly = v end)
-addToggle(CombatPage, "Sticky Head (прилипание при стрельбе)", function() return Config.Aimbot_StickyHead end, function(v) Config.Aimbot_StickyHead = v end)
+addToggle(CombatPage, "Sticky Head", function() return Config.Aimbot_StickyHead end, function(v) Config.Aimbot_StickyHead = v end)
 
 addToggle(CombatPage, "Enable TriggerBot", function() return Config.Trigger_Enabled end, function(v) Config.Trigger_Enabled = v end)
 addSlider(CombatPage, "Trigger Delay", 0, 0.5, function() return Config.Trigger_Delay end, function(v) Config.Trigger_Delay = v end, 0.01)
 addSlider(CombatPage, "Trigger FOV", 1, 50, function() return Config.Trigger_FOV end, function(v) Config.Trigger_FOV = v end, 1)
 addKeybind(CombatPage, "Trigger Key", function() return Config.Trigger_Key end, function(v) Config.Trigger_Key = v end)
 addToggle(CombatPage, "Trigger Team Check", function() return Config.Trigger_TeamCheck end, function(v) Config.Trigger_TeamCheck = v end)
-addToggle(Combat
+addToggle(CombatPage, "Trigger Visible Only", function() return Config.Trigger_VisibleOnly end, function(v) Config.Trigger_VisibleOnly = v end)
+
+-- Visuals
+addToggle(VisualsPage, "Enable ESP", function() return Config.ESP_Enabled end, function(v)
+    Config.ESP_Enabled = v
+    if not v then clearAllESP() end
+end)
+addSlider(VisualsPage, "ESP Distance", 50, 1000, function() return Config.ESP_MaxDistance end, function(v) Config.ESP_MaxDistance = v end, 10)
+
+-- Misc
+addToggle(MiscPage, "Infinite Ammo (client)", function() return Config.InfiniteAmmo_Enabled end, function(v) Config.InfiniteAmmo_Enabled = v end)
+
+print("[SWILL] Arsenal Suite загружен. RightShift — скрыть/показать меню.")
