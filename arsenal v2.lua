@@ -1,6 +1,6 @@
 --[[
-    SWILL ARSENAL SUITE (educational)
-    Aimbot + TriggerBot + StickyHead + ESP + InfiniteAmmo + Z3US-style Menu
+    SWILL ARSENAL SUITE + CS2-style HUD (educational)
+    Aimbot + TriggerBot + StickyHead + ESP + InfiniteAmmo + Menu + FOV Circles
     Автор: Swill Way
 --]]
 
@@ -39,6 +39,12 @@ local Config = {
 
     InfiniteAmmo_Enabled = false,
     MenuKey = Enum.KeyCode.RightShift,
+
+    -- HUD
+    HUD_Enabled = true,
+    HUD_AimbotColor = Color3.fromRGB(170, 100, 255),
+    HUD_TriggerColor = Color3.fromRGB(80, 230, 120),
+    HUD_CrosshairColor = Color3.fromRGB(255, 255, 255),
 }
 
 -- ============ STATE ============
@@ -50,17 +56,13 @@ local triggerLastShot = 0
 local menuOpen = true
 
 -- ============ GUI ROOT ============
-local parentGui = LocalPlayer:WaitForChild("PlayerGui")
-if gethui then
-    local ok, res = pcall(gethui)
-    if ok and res then parentGui = res end
-end
-
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "SWILL_SUITE"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = parentGui
+ScreenGui.DisplayOrder = 9999
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 -- ============ HELPERS ============
 local function isAlive(plr)
@@ -305,89 +307,163 @@ local function applyInfiniteAmmo()
     end
 end
 
--- ============ MAIN LOOP ============
-RunService.Heartbeat:Connect(function()
-    if Config.ESP_Enabled then
-        refreshESP()
-        updateESP()
+-- ============ CS2-STYLE HUD ============
+local HUD = Instance.new("Frame")
+HUD.Name = "SWILL_HUD"
+HUD.Size = UDim2.new(1, 0, 1, 0)
+HUD.BackgroundTransparency = 1
+HUD.Active = false
+HUD.ZIndex = 50
+HUD.Parent = ScreenGui
+
+-- Aimbot FOV circle
+local AimCircle = Instance.new("Frame")
+AimCircle.Name = "AimFOV"
+AimCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+AimCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+AimCircle.BackgroundTransparency = 1
+AimCircle.BorderSizePixel = 0
+AimCircle.Active = false
+AimCircle.ZIndex = 51
+AimCircle.Parent = HUD
+
+local AimCircleCorner = Instance.new("UICorner")
+AimCircleCorner.CornerRadius = UDim.new(1, 0)
+AimCircleCorner.Parent = AimCircle
+
+local AimCircleStroke = Instance.new("UIStroke")
+AimCircleStroke.Color = Config.HUD_AimbotColor
+AimCircleStroke.Thickness = 1.5
+AimCircleStroke.Transparency = 0.2
+AimCircleStroke.Parent = AimCircle
+
+-- Trigger FOV circle
+local TriggerCircle = Instance.new("Frame")
+TriggerCircle.Name = "TriggerFOV"
+TriggerCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+TriggerCircle.Position = UDim2.new(0.5, 0, 0.5, 0)
+TriggerCircle.BackgroundTransparency = 1
+TriggerCircle.BorderSizePixel = 0
+TriggerCircle.Active = false
+TriggerCircle.ZIndex = 52
+TriggerCircle.Parent = HUD
+
+local TriggerCircleCorner = Instance.new("UICorner")
+TriggerCircleCorner.CornerRadius = UDim.new(1, 0)
+TriggerCircleCorner.Parent = TriggerCircle
+
+local TriggerCircleStroke = Instance.new("UIStroke")
+TriggerCircleStroke.Color = Config.HUD_TriggerColor
+TriggerCircleStroke.Thickness = 1.5
+TriggerCircleStroke.Transparency = 0.2
+TriggerCircleStroke.Parent = TriggerCircle
+
+-- Crosshair (center dot + 4 lines)
+local Crosshair = Instance.new("Frame")
+Crosshair.Name = "Crosshair"
+Crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+Crosshair.Position = UDim2.new(0.5, 0, 0.5, 0)
+Crosshair.Size = UDim2.new(0, 14, 0, 14)
+Crosshair.BackgroundTransparency = 1
+Crosshair.Active = false
+Crosshair.ZIndex = 53
+Crosshair.Parent = HUD
+
+local function makeLine(size, pos)
+    local f = Instance.new("Frame")
+    f.Size = size
+    f.Position = pos
+    f.BackgroundColor3 = Config.HUD_CrosshairColor
+    f.BackgroundTransparency = 0.1
+    f.BorderSizePixel = 0
+    f.Active = false
+    f.ZIndex = 54
+    f.Parent = Crosshair
+    return f
+end
+makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 0, 0))      -- top
+makeLine(UDim2.new(0, 2, 0, 6), UDim2.new(0.5, -1, 1, -6))     -- bottom
+makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(0, 0, 0.5, -1))      -- left
+makeLine(UDim2.new(0, 6, 0, 2), UDim2.new(1, -6, 0.5, -1))     -- right
+
+-- Labels
+local AimLabel = Instance.new("TextLabel")
+AimLabel.Name = "AimLabel"
+AimLabel.AnchorPoint = Vector2.new(0.5, 1)
+AimLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
+AimLabel.BackgroundTransparency = 1
+AimLabel.Text = "AIM FOV"
+AimLabel.TextColor3 = Config.HUD_AimbotColor
+AimLabel.TextStrokeTransparency = 0.4
+AimLabel.TextScaled = false
+AimLabel.TextSize = 12
+AimLabel.Font = Enum.Font.GothamBold
+AimLabel.ZIndex = 55
+AimLabel.Parent = HUD
+
+local TriggerLabel = Instance.new("TextLabel")
+TriggerLabel.Name = "TriggerLabel"
+TriggerLabel.AnchorPoint = Vector2.new(0.5, 1)
+TriggerLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
+TriggerLabel.BackgroundTransparency = 1
+TriggerLabel.Text = "TRG FOV"
+TriggerLabel.TextColor3 = Config.HUD_TriggerColor
+TriggerLabel.TextStrokeTransparency = 0.4
+TriggerLabel.TextScaled = false
+TriggerLabel.TextSize = 12
+TriggerLabel.Font = Enum.Font.GothamBold
+TriggerLabel.ZIndex = 55
+TriggerLabel.Parent = HUD
+
+-- Update HUD circles sizes & visibility
+local function updateHUD()
+    if not Config.HUD_Enabled then
+        HUD.Visible = false
+        return
+    end
+    HUD.Visible = true
+
+    -- Aim FOV (diameter = 2 * radius)
+    if Config.Aimbot_Enabled then
+        local d = Config.Aimbot_FOV * 2
+        AimCircle.Visible = true
+        AimCircle.Size = UDim2.new(0, d, 0, d)
+        AimCircleStroke.Color = Config.HUD_AimbotColor
+        AimLabel.Visible = true
+        AimLabel.Text = string.format("AIM FOV %d", math.floor(Config.Aimbot_FOV))
+        AimLabel.Position = UDim2.new(0.5, 0, 0.5, -Config.Aimbot_FOV - 4)
+    else
+        AimCircle.Visible = false
+        AimLabel.Visible = false
     end
 
-    local aimActive = Config.Aimbot_Enabled and (aimbotHeld or aimbotToggled)
-    local isShooting = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-
-    if Config.Aimbot_StickyHead and isShooting and Config.Aimbot_Enabled then
-        local t = findTarget(
-            "Head",
-            Config.Aimbot_MaxDistance,
-            Config.Aimbot_FOV,
-            Config.Aimbot_VisibleOnly,
-            Config.Aimbot_TeamCheck
-        )
-        if t then
-            aimAt(t, math.min(Config.Aimbot_Smoothness, 0.15), false)
-            aimActive = false
-        end
+    -- Trigger FOV
+    if Config.Trigger_Enabled then
+        local d = Config.Trigger_FOV * 2
+        TriggerCircle.Visible = true
+        TriggerCircle.Size = UDim2.new(0, d, 0, d)
+        TriggerCircleStroke.Color = Config.HUD_TriggerColor
+        TriggerLabel.Visible = true
+        TriggerLabel.Text = string.format("TRG FOV %d", math.floor(Config.Trigger_FOV))
+        TriggerLabel.Position = UDim2.new(0.5, 0, 0.5, -Config.Trigger_FOV - 4)
+        -- Если оба круга видны и Trigger внутри Aim, подпись триггера может перекрыть центральную — оставляем
+    else
+        TriggerCircle.Visible = false
+        TriggerLabel.Visible = false
     end
-
-    if aimActive then
-        local t = findTarget(
-            Config.Aimbot_Part,
-            Config.Aimbot_MaxDistance,
-            Config.Aimbot_FOV,
-            Config.Aimbot_VisibleOnly,
-            Config.Aimbot_TeamCheck
-        )
-        if t then
-            aimAt(t, Config.Aimbot_Smoothness, Config.Trigger_Randomize)
-        end
-    end
-
-    if Config.Trigger_Enabled and triggerHeld then
-        if triggerShouldFire() then
-            fireWeapon()
-        end
-    end
-
-    if Config.InfiniteAmmo_Enabled then
-        applyInfiniteAmmo()
-    end
-end)
-
--- ============ INPUT ============
-UserInputService.InputBegan:Connect(function(input, gpe)
-    if gpe then return end
-    if input.KeyCode == Config.Aimbot_Key then
-        if Config.Aimbot_ToggleMode then
-            aimbotToggled = not aimbotToggled
-        else
-            aimbotHeld = true
-        end
-    elseif input.KeyCode == Config.Trigger_Key then
-        triggerHeld = true
-    elseif input.KeyCode == Config.MenuKey then
-        menuOpen = not menuOpen
-        if MenuFrame then MenuFrame.Visible = menuOpen end
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.KeyCode == Config.Aimbot_Key then
-        aimbotHeld = false
-    elseif input.KeyCode == Config.Trigger_Key then
-        triggerHeld = false
-    end
-end)
+end
 
 -- ============ MENU ============
 local MenuFrame = Instance.new("Frame")
 MenuFrame.Name = "Menu"
 MenuFrame.Size = UDim2.new(0, 520, 0, 380)
-MenuFrame.Position = UDim2.new(0.5, -260, 0.5, -190)
+MenuFrame.Position = UDim2.new(0, 60, 0, 60)
 MenuFrame.BackgroundColor3 = Color3.fromRGB(18, 14, 34)
 MenuFrame.BackgroundTransparency = 0.08
 MenuFrame.BorderSizePixel = 0
 MenuFrame.Active = true
 MenuFrame.Draggable = true
+MenuFrame.ZIndex = 100
 MenuFrame.Parent = ScreenGui
 
 local MC = Instance.new("UICorner"); MC.CornerRadius = UDim.new(0, 10); MC.Parent = MenuFrame
@@ -410,10 +486,10 @@ Logo.TextXAlignment = Enum.TextXAlignment.Left
 Logo.Parent = Header
 
 local Sub = Instance.new("TextLabel")
-Sub.Size = UDim2.new(0, 120, 1, 0)
+Sub.Size = UDim2.new(0, 140, 1, 0)
 Sub.Position = UDim2.new(0, 90, 0, 0)
 Sub.BackgroundTransparency = 1
-Sub.Text = "v1.0 | Arsenal"
+Sub.Text = "v1.1 | Arsenal"
 Sub.TextColor3 = Color3.fromRGB(140, 140, 160)
 Sub.TextScaled = true
 Sub.Font = Enum.Font.Gotham
@@ -590,6 +666,7 @@ local function addSlider(parent, text, min, max, getValue, setValue, step)
         setValue(v)
         fill.Size = UDim2.new((v - min) / math.max(max - min, 1), 0, 1, 0)
         l.Text = text .. ": " .. (step >= 1 and tostring(math.floor(v)) or string.format("%.2f", v))
+        updateHUD()
     end
 
     bar.InputBegan:Connect(function(input)
@@ -658,68 +735,4 @@ local function addKeybind(parent, text, getValue, setValue)
     l.TextXAlignment = Enum.TextXAlignment.Left
     l.Parent = row
 
-    local keyBtn = Instance.new("TextButton")
-    keyBtn.Size = UDim2.new(0, 90, 0, 20)
-    keyBtn.Position = UDim2.new(1, -95, 0.5, -10)
-    keyBtn.BackgroundColor3 = Color3.fromRGB(70, 45, 140)
-    keyBtn.Text = getValue().Name
-    keyBtn.TextColor3 = Color3.fromRGB(240, 240, 255)
-    keyBtn.TextScaled = true
-    keyBtn.Font = Enum.Font.GothamBold
-    keyBtn.BorderSizePixel = 0
-    keyBtn.Parent = row
-    local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(0, 4); kc.Parent = keyBtn
-
-    local listening = false
-    keyBtn.MouseButton1Click:Connect(function()
-        listening = true
-        keyBtn.Text = "Press key..."
-    end)
-    UserInputService.InputBegan:Connect(function(input, gpe)
-        if listening and not gpe then
-            if input.KeyCode ~= Enum.KeyCode.Unknown then
-                setValue(input.KeyCode)
-                keyBtn.Text = input.KeyCode.Name
-                listening = false
-            end
-        end
-    end)
-end
-
--- ============ PAGES ============
-local CombatPage = makePage("Combat")
-local VisualsPage = makePage("Visuals")
-local MiscPage = makePage("Misc")
-
-sidebarButton("Combat")
-sidebarButton("Visuals")
-sidebarButton("Misc")
-
--- Combat
-addToggle(CombatPage, "Enable Aimbot", function() return Config.Aimbot_Enabled end, function(v) Config.Aimbot_Enabled = v end)
-addSlider(CombatPage, "Smoothness", 0, 1, function() return Config.Aimbot_Smoothness end, function(v) Config.Aimbot_Smoothness = v end, 0.05)
-addSlider(CombatPage, "FOV Radius", 10, 400, function() return Config.Aimbot_FOV end, function(v) Config.Aimbot_FOV = v end, 5)
-addDropdown(CombatPage, "Aim Part", {"Head", "Torso", "HumanoidRootPart"}, function() return Config.Aimbot_Part end, function(v) Config.Aimbot_Part = v end)
-addKeybind(CombatPage, "Aim Key", function() return Config.Aimbot_Key end, function(v) Config.Aimbot_Key = v end)
-addToggle(CombatPage, "Team Check (Aimbot)", function() return Config.Aimbot_TeamCheck end, function(v) Config.Aimbot_TeamCheck = v end)
-addToggle(CombatPage, "Visible Only (Aimbot)", function() return Config.Aimbot_VisibleOnly end, function(v) Config.Aimbot_VisibleOnly = v end)
-addToggle(CombatPage, "Sticky Head", function() return Config.Aimbot_StickyHead end, function(v) Config.Aimbot_StickyHead = v end)
-
-addToggle(CombatPage, "Enable TriggerBot", function() return Config.Trigger_Enabled end, function(v) Config.Trigger_Enabled = v end)
-addSlider(CombatPage, "Trigger Delay", 0, 0.5, function() return Config.Trigger_Delay end, function(v) Config.Trigger_Delay = v end, 0.01)
-addSlider(CombatPage, "Trigger FOV", 1, 50, function() return Config.Trigger_FOV end, function(v) Config.Trigger_FOV = v end, 1)
-addKeybind(CombatPage, "Trigger Key", function() return Config.Trigger_Key end, function(v) Config.Trigger_Key = v end)
-addToggle(CombatPage, "Trigger Team Check", function() return Config.Trigger_TeamCheck end, function(v) Config.Trigger_TeamCheck = v end)
-addToggle(CombatPage, "Trigger Visible Only", function() return Config.Trigger_VisibleOnly end, function(v) Config.Trigger_VisibleOnly = v end)
-
--- Visuals
-addToggle(VisualsPage, "Enable ESP", function() return Config.ESP_Enabled end, function(v)
-    Config.ESP_Enabled = v
-    if not v then clearAllESP() end
-end)
-addSlider(VisualsPage, "ESP Distance", 50, 1000, function() return Config.ESP_MaxDistance end, function(v) Config.ESP_MaxDistance = v end, 10)
-
--- Misc
-addToggle(MiscPage, "Infinite Ammo (client)", function() return Config.InfiniteAmmo_Enabled end, function(v) Config.InfiniteAmmo_Enabled = v end)
-
-print("[SWILL] Arsenal Suite загружен. RightShift — скрыть/показать меню.")
+    local keyBtn = Instance
